@@ -8,4 +8,5 @@ test('reports streaks across months and excludes entry text from exports', () =>
   assert.deepEqual(highlights(days), { active:3, longest:3, busiest:days[1], topMonth:'2024-02' });
   const data = { from:days[0].date, to:days.at(-1).date, days, totals:{ tasks:6 } };
   assert.ok(!yearCSV(data,data).includes('Private'));
+  assert.match(yearCSV(data,data), /Seasons,Episodes,Stand-up specials,Viewing \(minutes\)/);
 });

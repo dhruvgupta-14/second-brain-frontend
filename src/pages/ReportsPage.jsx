@@ -17,6 +17,11 @@ const metrics = [
   ['consistency','Habit consistency',(v) => v + '%'], ['income','Income',price], ['expenses','Expenses',price],
   ['terms','New terms'], ['watched','Titles watched'], ['journal','Journal entries'], ['saved','Library saves'],
 ];
+const viewing = [
+  ['movies','Movies'], ['seasons','Seasons finished'], ['episodes','Episodes'], ['standups','Stand-up specials'],
+  ['averageRating','My rating',(n) => n + '/5'], ['watchMinutes','Est. watch time',(v) => v ? duration(v) : '—'],
+  ['topGenre','Top genre'],
+];
 const span = (r) => fmtDay(r.from) + ' – ' + fmtDay(r.to);
 
 function Comparison({ current, previous }) {
@@ -26,15 +31,18 @@ function Comparison({ current, previous }) {
     <p className="mb-3 text-xs text-muted">Compared with {span(previous)}</p>
     <table className="w-full table-fixed text-right text-[13px] tabular-nums sm:text-base">
       <thead><tr><th className="w-[38%] text-left">Metric</th><th>Selected</th><th>Earlier</th></tr></thead>
-      <tbody>{metrics.map(([key, name, format = String]) =>
+      <tbody>{[...metrics,...viewing].map(([key, name, format = String]) =>
         <tr key={key} className="border-t border-line">
           <th className="py-3 text-left font-normal text-muted" scope="row">{name}</th>
-          {[current, previous].map((r) => <td key={r.from} className="pl-1 first-of-type:font-bold">
-            {r.totals[key] == null ? '—' : format(r.totals[key])}</td>)}
+          {[current, previous].map((r) => <td key={r.from} className="pl-1 wrap-anywhere">
+            {key === 'topGenre' ? (r.topGenre || '—') : r.totals[key] == null ? '—' : format(r.totals[key])}</td>)}
         </tr>)}</tbody>
     </table>
     <p className="mt-3 text-xs leading-relaxed text-muted">Sleep averages use logged wake dates only. Habit rates use current active schedules.
       Weekly targets are capped at the number of eligible days. Dashes mean no measurements.</p>
+    <p className="mt-2 text-xs leading-relaxed text-muted">Viewing time estimates use known runtimes only.
+      Episodes count on the day logged. Completed titles include rewatches and individual seasons.
+      Season totals exclude specials and entries without a season number.</p>
   </Card>;
 }
 

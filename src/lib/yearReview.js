@@ -24,8 +24,10 @@ export function yearCSV({ from, to, days, totals }, previous) {
     ...Object.keys(totals).map((k) => [k, totals[k], previous.totals[k]]),
     ['Units','Money in paise','Sleep in minutes','Consistency in percent'],
     ['Active days',active], ['Longest active streak',longest], ['Most tasks in one day',busiest?.tasks ?? 0,busiest?.date],
-    [], ['Date','Tasks','Goals','Habit logs','Terms','Watched titles','Journal','Library','Income (paise)','Expenses (paise)','Sleep (minutes)'],
-    ...days.map((r) => [r.date,r.tasks,r.goals,r.habits,r.terms,r.watched,r.journal,r.saved,r.income,r.expenses,r.sleep || '']),
+    [], ['Date','Tasks','Goals','Habit logs','Terms','Watched titles','Journal','Library','Income (paise)','Expenses (paise)','Sleep (minutes)',
+      'Movies','Seasons','Episodes','Stand-up specials','Viewing (minutes)'],
+    ...days.map((r) => [r.date,r.tasks,r.goals,r.habits,r.terms,r.watched,r.journal,r.saved,r.income,r.expenses,r.sleep || '',
+      r.movies,r.seasons,r.episodes,r.standups,r.watchMinutes]),
   ];
   return rows.map((r) => r.join(',')).join('\r\n');
 }

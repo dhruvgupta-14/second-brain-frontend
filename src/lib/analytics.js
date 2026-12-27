@@ -1,7 +1,7 @@
 import { mondayOf, parseDay } from './dates.js';
 
 export function activity(row) {
-  return row.tasks + row.goals + row.terms + row.saved + row.journal + row.habits + row.watched;
+  return row.tasks + row.goals + row.terms + row.saved + row.journal + row.habits + row.watched + (row.episodes || 0);
 }
 
 export function correlation(days) {
