@@ -1,6 +1,7 @@
 import { Bookmark, Check, Clapperboard, Film, Mic, Star, Tv, Video } from 'lucide-react';
 import { useState } from 'react';
 import { useGet } from '@/api/hooks';
+import { Catalog, Credits, Poster } from '@/components/watch/Catalog';
 import { AddEntry, EntrySearch, EntrySheet, useEntryEditor } from '@/components/editors/EntrySheet';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -67,11 +68,11 @@ export function WatchlistPage() {
               </h2>
               <Card className="divide-y divide-line/70 px-4">
                 {items.map((item) => {
-                  const { label, icon: Icon } = TYPES[item.type];
+                  const { label } = TYPES[item.type];
                   return (
                     <div key={item.id} className="flex items-center gap-2 py-3">
                       <button type="button" onClick={() => editor.open(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left hover:text-accent">
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Icon className="h-5 w-5" /></span>
+                        <Poster item={item} className="h-20 w-14" />
                         <span className="min-w-0">
                           <span className="block font-bold">{item.title}</span>
                           <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
@@ -96,6 +97,7 @@ export function WatchlistPage() {
           ))}
         </div>
       )}
+      <Credits />
       {editor.entry && <WatchSheet item={{ status, type: type || 'MOVIE', ...editor.entry }} onClose={editor.close} onSaved={(item) => setStatus(item.status)} />}
     </div>
   );
@@ -108,8 +110,18 @@ function WatchSheet({ item, onClose, onSaved }) {
   const [watchedOn, setWatchedOn] = useState(item.watchedOn ?? localDay());
   const [rating, setRating] = useState(item.rating ?? '');
   const [notes, setNotes] = useState(item.notes ?? '');
+  const [tmdb, setTmdb] = useState(item.tmdb ?? null);
+  const [runtime, setRuntime] = useState(item.runtime ?? '');
+  function choose(match) {
+    setTmdb(match?.tmdb ?? null);
+    if (!match) return;
+    setRuntime(match.runtime ?? '');
+    if (!item.id) setTitle(match.title);
+    if (['MOVIE','SERIES'].includes(type)) setType(match.tmdb.kind === 'tv' ? 'SERIES' : 'MOVIE');
+  }
   const watched = status === 'WATCHED';
-  const body = { title, type, status, notes, watchedOn: watched ? watchedOn : null, rating: watched && rating ? Number(rating) : null };
+  const body = { title, type, status, notes, tmdb, runtime:Number(runtime) || null,
+    watchedOn: watched ? watchedOn : null, rating: watched && rating ? Number(rating) : null };
 
   return (
     <EntrySheet title={item.id ? 'Edit title' : 'Add title'} id={item.id} path="/watchlist" body={body} onClose={onClose}
@@ -117,7 +129,13 @@ function WatchSheet({ item, onClose, onSaved }) {
       <Field label="Title" htmlFor="watch-title">
         <Input id="watch-title" required value={title} onChange={(e) => setTitle(e.target.value)} maxLength={240} />
       </Field>
-      <Field label="Type" htmlFor="watch-type"><TypeSelect value={type} onChange={setType} /></Field>
+      <Catalog title={title} tmdb={tmdb} select={choose} />
+      <FieldRow>
+        <Field label="Type" htmlFor="watch-type"><TypeSelect value={type} onChange={setType} /></Field>
+        <Field label={type === 'SERIES' ? 'Minutes per episode' : 'Runtime (min)'} htmlFor="watch-runtime">
+          <Input id="watch-runtime" type="number" min="1" max="10080" value={runtime} onChange={(e) => setRuntime(e.target.value)} />
+        </Field>
+      </FieldRow>
       <Segmented value={status} options={TABS} onChange={setStatus} />
       {watched && (
         <FieldRow>
