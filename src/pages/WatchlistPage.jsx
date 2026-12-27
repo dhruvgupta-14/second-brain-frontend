@@ -1,11 +1,11 @@
-import { Check, Clapperboard, Film, Mic, Star, Tv, Video } from 'lucide-react';
+import { Check, LayoutGrid, List, Clapperboard, Film, Mic, Star, Tv, Video } from 'lucide-react';
 import { useState } from 'react';
 import { useGet } from '@/api/hooks';
 import { Catalog, Credits, Poster, useDetails } from '@/components/watch/Catalog';
 import { AddEntry, EntrySearch, EntrySheet, useEntryEditor } from '@/components/editors/EntrySheet';
 import { PageHeader } from '@/components/PageHeader';
-import { Button } from '@/components/ui/Button';
-import { Card, Empty, ErrorState, Skeleton } from '@/components/ui/bits';
+import { Button, IconButton } from '@/components/ui/Button';
+import { Card, Progress, Empty, ErrorState, Skeleton } from '@/components/ui/bits';
 import { DateField, Field, FieldRow, Input, Segmented, Select, Textarea } from '@/components/ui/Field';
 import { fmtDay, localDay } from '@/lib/dates';
 
@@ -34,6 +34,7 @@ function TypeSelect({ filter, value, onChange }) {
 
 export function WatchlistPage() {
   const editor = useEntryEditor('/watchlist');
+  const [list, setList] = useState(() => localStorage.getItem('watch-layout') === 'list');
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
   const status = TABS.find((tab) => tab.value === editor.params.get('status'))?.value ?? 'WATCHLIST';
@@ -49,12 +50,14 @@ export function WatchlistPage() {
 
   return (
     <div>
-      <PageHeader title="Watchlist" subtitle="What’s next and what you’ve seen."
+      <PageHeader title="Watchlist"
         actions={<AddEntry label={watched ? 'Log watched' : 'Add title'} onClick={() => editor.open({ status, type: type || 'MOVIE' })} />} />
       <Segmented size="sm" options={TABS} value={status} onChange={setStatus} className="mb-4 max-w-sm" />
-      <div className="mb-5 flex items-center gap-2">
-        <EntrySearch label="Search titles and notes" onChange={setQ} />
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <EntrySearch label="Search titles" onChange={setQ} />
         <TypeSelect filter value={type} onChange={setType} />
+        <IconButton variant="secondary" label={list ? 'Poster grid' : 'List view'} icon={list ? LayoutGrid : List}
+          onClick={() => { setList(!list); localStorage.setItem('watch-layout', list ? 'grid' : 'list'); }} />
       </div>
       {isPending ? <Skeleton className="h-40" /> : error ? <ErrorState error={error} onRetry={refetch} /> : !data.length ? (
         <Empty icon={Film} title={q || type ? 'No matching titles' : watched ? 'No viewing history yet' : 'Your watchlist is empty'}>
@@ -67,34 +70,9 @@ export function WatchlistPage() {
               <h2 className="mb-2 px-1 font-sans text-[13px] font-bold tracking-wide text-muted uppercase">
                 {watched ? fmtDay(`${key}-01`, 'monthYear') : status === 'WATCHING' ? 'Continue watching' : 'To watch'} · {items.length}
               </h2>
-              <Card className="divide-y divide-line/70 px-4">
-                {items.map((item) => {
-                  const { label } = TYPES[item.type];
-                  return (
-                    <div key={item.id} className="flex items-center gap-2 py-3">
-                      <button type="button" onClick={() => editor.open(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left hover:text-accent">
-                        <Poster item={item} className="h-20 w-14" />
-                        <span className="min-w-0">
-                          <span className="block font-bold">{item.title}</span>
-                          <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
-                            {item.type === 'SERIES' ? seasonName(item.season) : label}
-                            {item.type === 'SERIES' && status === 'WATCHING' && ' · Ep ' + item.progress + '/' + (item.episodes || '?')}
-                            {watched && <span>· {fmtDay(item.watchedOn, 'month')}</span>}
-                            {item.rating && <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-warn text-warn" />{item.rating}/5</span>}
-                          </span>
-                          {item.notes && <span className="mt-1 line-clamp-2 text-sm text-muted">{item.notes}</span>}
-                        </span>
-                      </button>
-                      {!watched && (
-                        <Button size="sm" variant="soft" aria-label={`Mark ${item.title} watched`}
-                          onClick={() => editor.open({ ...item, status: 'WATCHED', watchedOn: localDay() })}>
-                          <Check className="h-4 w-4" /> Watched
-                        </Button>
-                      )}
-                    </div>
-                  );
-                })}
-              </Card>
+              <div className={list ? 'space-y-2' : 'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'}>
+                {items.map((item) => <WatchCard key={item.id} item={item} list={list} open={editor.open} />)}
+              </div>
             </section>
           ))}
         </div>
@@ -103,6 +81,38 @@ export function WatchlistPage() {
       {editor.entry && <WatchSheet item={{ status, type: type || 'MOVIE', ...editor.entry }} onClose={editor.close} onSaved={(item) => setStatus(item.status)} />}
     </div>
   );
+}
+
+function WatchCard({ item, list, open }) {
+  const watched = item.status === 'WATCHED';
+  const series = item.type === 'SERIES';
+  const { label, icon:Icon } = TYPES[item.type];
+  return <Card className={'flex min-w-0 gap-2 rounded-2xl p-2 ' + (list ? 'flex-row flex-wrap items-center' : 'flex-col')}>
+    <button type="button" onClick={() => open(item)}
+      className={'flex min-w-0 flex-1 gap-2 text-left hover:text-accent ' + (list ? 'items-center' : 'flex-col')}>
+      <Poster item={item} className={list ? 'h-24 w-16' : 'aspect-[2/3] w-full'} />
+      <span className="block w-full min-w-0 space-y-1 px-1 pb-1">
+        <strong className="line-clamp-2 text-[15px] leading-snug [overflow-wrap:anywhere]">{item.title}</strong>
+        <span className="flex flex-wrap items-center gap-1 text-xs font-medium text-muted">
+          <Icon size={13} />{series ? seasonName(item.season) : label}
+          {item.tmdb?.year && ' · ' + item.tmdb.year}
+        </span>
+        {series && item.status === 'WATCHING' && <span className="block text-xs text-accent-ink">
+          Episode {item.progress ?? 0}{item.episodes ? ' of ' + item.episodes : ''}
+          {item.episodes && <Progress className="mt-2 h-1.5" label="Season progress" value={100 * item.progress / item.episodes} />}
+        </span>}
+        {watched && <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
+          {fmtDay(item.watchedOn,'month')}
+          {item.rating && <><Star className="ml-1 fill-warn text-warn" size={13} />{item.rating}/5</>}
+        </span>}
+        {list && item.notes && <span className="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]">{item.notes}</span>}
+      </span>
+    </button>
+    {!watched && <Button size="sm" className="min-h-10" variant="soft" aria-label={'Mark ' + item.title + ' watched'}
+      onClick={() => open({ ...item, status:'WATCHED', watchedOn:localDay() })}>
+      <Check size={15} /> Watched
+    </Button>}
+  </Card>;
 }
 
 function seasonName(value) {
