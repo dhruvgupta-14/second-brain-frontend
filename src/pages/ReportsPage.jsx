@@ -20,7 +20,6 @@ const metrics = [
 const viewing = [
   ['movies','Movies'], ['seasons','Seasons finished'], ['episodes','Episodes'], ['standups','Stand-up specials'],
   ['averageRating','My rating',(n) => n + '/5'], ['watchMinutes','Est. watch time',(v) => v ? duration(v) : '—'],
-  ['topGenre','Top genre'],
 ];
 const span = (r) => fmtDay(r.from) + ' – ' + fmtDay(r.to);
 
@@ -35,7 +34,7 @@ function Comparison({ current, previous }) {
         <tr key={key} className="border-t border-line">
           <th className="py-3 text-left font-normal text-muted" scope="row">{name}</th>
           {[current, previous].map((r) => <td key={r.from} className="pl-1 wrap-anywhere">
-            {key === 'topGenre' ? (r.topGenre || '—') : r.totals[key] == null ? '—' : format(r.totals[key])}</td>)}
+            {r.totals[key] == null ? '—' : format(r.totals[key])}</td>)}
         </tr>)}</tbody>
     </table>
     <p className="mt-3 text-xs leading-relaxed text-muted">Sleep averages use logged wake dates only. Habit rates use current active schedules.

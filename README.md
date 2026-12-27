@@ -10,7 +10,7 @@ The app you use every day:
 - **Sleep:** choose the day you woke up and enter the times you fell asleep and woke up. A later start on the clock means the previous evening. Add naps separately to see the combined daily total and tap a day in the weekly chart to see its sessions.
 - **Watchlist** tracks planned, in-progress and completed viewings. Each season or rewatch has its own entry. Open a saved series and expand **Your seasons** to compare progress across tabs.
 
-  Enter a title, tap **Find poster** and confirm a TMDB match. Choose a season to fill available episode counts and artwork, or enter it manually. Existing titles keep their names when linked. A personal poster overrides the catalog picture. Remove it to show the catalog picture again. The uploaded thumbnail is a centre-cropped JPEG.
+  Enter a title and choose **Series** to enter the season number and total episodes. Leave the season blank if unknown or use 0 for specials. Set the runtime in minutes per episode for viewing estimates. Use the same title for each season so the app groups them together.
 
   Use **Start** and **+ Episode** for daily progress. The final episode completes the season. **Watched** credits all remaining episodes to the date you choose. **Next season** and **Rewatch** create new drafts. Moving an entry back to **To watch** clears its progress, dates and rating.
 

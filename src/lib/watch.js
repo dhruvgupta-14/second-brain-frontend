@@ -1,14 +1,6 @@
-export function seasonArt(tmdb, row) {
-  return tmdb ? {
-    ...tmdb,
-    seasonPoster:row?.poster ?? null,
-    seasonYear:Number(row?.airDate?.slice(0, 4)) || null,
-  } : null;
-}
-
 export function rewatch(item, today) {
-  const { title, type, season, episodes, tmdb, runtime, platform, favorite } = item;
-  return { title, type, season, episodes, tmdb, runtime, platform, favorite,
+  const { title, type, season, episodes, runtime, platform, favorite } = item;
+  return { title, type, season, episodes, runtime, platform, favorite,
     status:'WATCHING', progress:0, startedOn:today, rewatch:true };
 }
 
@@ -21,14 +13,9 @@ export function advance(item, today) {
   };
 }
 
-export function nextSeason(item, details) {
-  const season = (item.season ?? 0) + 1;
-  const row = details?.seasons.find((s) => s.season === season);
-  const tmdb = details?.tmdb ?? item.tmdb;
+export function nextSeason(item) {
   return {
-    title:item.title, type:'SERIES', season, status:'WATCHLIST',
-    episodes:row?.episodes ?? null, runtime:details?.runtime ?? item.runtime,
-    tmdb:seasonArt(tmdb, row),
+    title:item.title, type:'SERIES', season:(item.season ?? 0) + 1, status:'WATCHLIST',
     platform:item.platform,
   };
 }

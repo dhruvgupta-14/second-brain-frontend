@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advance, nextSeason, rewatch } from '../src/lib/watch.js';
 
-const series = { id:'1', title:'Test', type:'SERIES', season:2, episodes:8, progress:7,
-  tmdb:{ kind:'tv', id:1, seasonPoster:'/old.jpg' } };
+const series = { id:'1', title:'Test', type:'SERIES', season:2, episodes:8, progress:7 };
 test('last episode completes on the local day and never exceeds total', () => {
   const patch = advance(series, '2026-01-02');
   assert.equal(patch.watchedOn, '2026-01-02');
@@ -12,13 +11,12 @@ test('last episode completes on the local day and never exceeds total', () => {
   assert.equal(advance({}, '2026-01-01').status, 'WATCHING');
 });
 test('next season starts a new entry without stale episode counts or ratings', () => {
-  const item = nextSeason(series, { seasons:[{season:3, episodes:5, poster:'/new.jpg', airDate:'2026-01-01'}] });
+  const item = nextSeason({ ...series, rating:4, runtime:45 });
   assert.equal(item.id, undefined);
   assert.equal(item.season, 3);
-  assert.equal(item.episodes, 5);
-  assert.equal(item.tmdb.seasonPoster, '/new.jpg');
-  assert.equal(item.tmdb.seasonYear, 2026);
-  assert.equal(nextSeason(series).tmdb.seasonPoster, null);
+  for (const field of ['episodes', 'rating', 'progress', 'runtime']) assert.equal(item[field], undefined);
+  assert.equal(item.title, series.title);
+  assert.equal(item.status, 'WATCHLIST');
 });
 test('a rewatch never writes over an earlier viewing', () => {
   const again = rewatch({ ...series, watchedOn:'2025-12-01', review:'first', rating:3 }, '2026-01-02');
