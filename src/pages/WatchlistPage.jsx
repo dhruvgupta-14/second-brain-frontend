@@ -1,6 +1,9 @@
 import { Check, LayoutGrid, List, Clapperboard, Film, Mic, Star, Tv, Video } from 'lucide-react';
 import { useState } from 'react';
-import { useGet } from '@/api/hooks';
+import { toast } from 'sonner';
+import { api, errorText } from '@/api/client';
+import { advance, nextSeason } from '@/lib/watch';
+import { useAction, useGet } from '@/api/hooks';
 import { Catalog, Credits, Poster, useDetails } from '@/components/watch/Catalog';
 import { AddEntry, EntrySearch, EntrySheet, useEntryEditor } from '@/components/editors/EntrySheet';
 import { PageHeader } from '@/components/PageHeader';
@@ -87,6 +90,25 @@ function WatchCard({ item, list, open }) {
   const watched = item.status === 'WATCHED';
   const series = item.type === 'SERIES';
   const { label, icon:Icon } = TYPES[item.type];
+  const [finding, setFinding] = useState(false);
+  const change = useAction('/watchlist', (body) => api('/watchlist/' + item.id, { method:'PATCH', body }));
+  const update = (patch) => change.mutate(patch, {
+    onSuccess: (saved) => toast.success(saved.status === 'WATCHED' ? 'Moved to Watched' :
+      item.status === 'WATCHLIST' ? 'Moved to Watching' : 'Episode ' + saved.progress + ' logged'),
+    onError: (err) => toast.error(errorText(err)),
+  });
+  async function addSeason() {
+    setFinding(true);
+    let details;
+    try {
+      if (item.tmdb?.kind === 'tv') details = await api('/catalog/tv/' + item.tmdb.id);
+    } catch {
+      toast('Could not check TMDB. Enter the season manually.');
+    } finally { setFinding(false); }
+    if (details && !details.seasons.some((s) => s.season === item.season + 1))
+      toast('Next season not listed on TMDB. Check the number before saving.');
+    open(nextSeason(item, details));
+  }
   return <Card className={'flex min-w-0 gap-2 rounded-2xl p-2 ' + (list ? 'flex-row flex-wrap items-center' : 'flex-col')}>
     <button type="button" onClick={() => open(item)}
       className={'flex min-w-0 flex-1 gap-2 text-left hover:text-accent ' + (list ? 'items-center' : 'flex-col')}>
@@ -108,10 +130,19 @@ function WatchCard({ item, list, open }) {
         {list && item.notes && <span className="line-clamp-2 text-xs text-muted [overflow-wrap:anywhere]">{item.notes}</span>}
       </span>
     </button>
-    {!watched && <Button size="sm" className="min-h-10" variant="soft" aria-label={'Mark ' + item.title + ' watched'}
+    <div className={list ? 'flex w-full flex-wrap justify-end gap-1 sm:w-auto' : 'grid gap-1'}>
+    {item.status === 'WATCHLIST' && <Button size="sm" className="min-h-10" loading={change.isPending}
+      onClick={() => update({ status:'WATCHING', startedOn:localDay() })}>Start</Button>}
+    {item.status === 'WATCHING' && series && (!item.episodes || item.progress < item.episodes) &&
+      <Button size="sm" className="min-h-10" loading={change.isPending}
+        onClick={() => update(advance(item, localDay()))}>+ Episode</Button>}
+    {watched && series && item.season != null && item.season < 9999 &&
+      <Button size="sm" className="min-h-10" variant="soft" loading={finding} onClick={addSeason}>Next season</Button>}
+    {!watched && <Button size="sm" disabled={change.isPending} className="min-h-10" variant="soft" aria-label={'Mark ' + item.title + ' watched'}
       onClick={() => open({ ...item, status:'WATCHED', watchedOn:localDay() })}>
       <Check size={15} /> Watched
     </Button>}
+    </div>
   </Card>;
 }
 
@@ -178,6 +209,8 @@ function WatchSheet({ item, onClose, onSaved }) {
           <Input id="watch-runtime" type="number" min="1" max="10080" value={runtime} onChange={(e) => setRuntime(e.target.value)} />
         </Field>
       </FieldRow>
+      {series && season !== '' && seasons.some((s) => s.season > Number(season)) &&
+        <p className="text-sm font-medium text-accent-ink">TMDB lists a later season · {Math.max(...seasons.map((s) => s.season))} seasons</p>}
       {series && <FieldRow>
         <Field label="Season" htmlFor="watch-season" hint="Use 0 for specials.">
           <Input type="number" id="watch-season" min="0" max="9999" placeholder="Unspecified" value={season}
