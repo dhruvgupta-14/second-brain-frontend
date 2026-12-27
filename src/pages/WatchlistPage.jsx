@@ -1,15 +1,15 @@
-import { Check, LayoutGrid, List, Clapperboard, Film, Mic, Star, Tv, Video } from 'lucide-react';
+import { Check, Heart, Shuffle, LayoutGrid, List, Clapperboard, Film, Mic, Star, Tv, Video } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { api, errorText } from '@/api/client';
-import { advance, nextSeason } from '@/lib/watch';
+import { advance, nextSeason, rewatch } from '@/lib/watch';
 import { useAction, useGet } from '@/api/hooks';
 import { Catalog, Credits, Poster, useDetails } from '@/components/watch/Catalog';
 import { AddEntry, EntrySearch, EntrySheet, useEntryEditor } from '@/components/editors/EntrySheet';
 import { PageHeader } from '@/components/PageHeader';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Card, Progress, Empty, ErrorState, Skeleton } from '@/components/ui/bits';
-import { DateField, Field, FieldRow, Input, Segmented, Select, Textarea } from '@/components/ui/Field';
+import { DateField, Field, FieldRow, Input, Segmented, Select, Textarea, Toggle } from '@/components/ui/Field';
 import { fmtDay, localDay } from '@/lib/dates';
 
 const TYPES = {
@@ -37,13 +37,15 @@ function TypeSelect({ filter, value, onChange }) {
 
 export function WatchlistPage() {
   const editor = useEntryEditor('/watchlist');
+  const [favorites, setFavorites] = useState(false);
   const [list, setList] = useState(() => localStorage.getItem('watch-layout') === 'list');
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
   const status = TABS.find((tab) => tab.value === editor.params.get('status'))?.value ?? 'WATCHLIST';
   const watched = status === 'WATCHED';
   const setStatus = (status) => editor.setParams({ status }, { replace: true });
-  const { data = [], isPending, error, refetch } = useGet('/watchlist', { status, type, q });
+  const { data:rows = [], isPending, error, refetch } = useGet('/watchlist', { status, type, q });
+  const data = favorites ? rows.filter((item) => item.favorite) : rows;
   const groups = new Map();
   for (const item of data) {
     const month = watched ? item.watchedOn.slice(0, 7) : 'planned';
@@ -62,9 +64,15 @@ export function WatchlistPage() {
         <IconButton variant="secondary" label={list ? 'Poster grid' : 'List view'} icon={list ? LayoutGrid : List}
           onClick={() => { setList(!list); localStorage.setItem('watch-layout', list ? 'grid' : 'list'); }} />
       </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button size="sm" className="min-h-10" variant={favorites ? 'primary' : 'secondary'}
+          aria-pressed={favorites} onClick={() => setFavorites(!favorites)}><Heart size={15} /> Favourites</Button>
+        {status === 'WATCHLIST' && data.length > 0 && <Button variant="ghost" size="sm" className="min-h-10"
+          onClick={() => editor.open(data[Math.floor(Math.random() * data.length)])}><Shuffle size={15} /> Pick for me</Button>}
+      </div>
       {isPending ? <Skeleton className="h-40" /> : error ? <ErrorState error={error} onRetry={refetch} /> : !data.length ? (
-        <Empty icon={Film} title={q || type ? 'No matching titles' : watched ? 'No viewing history yet' : 'Your watchlist is empty'}>
-          {q || type ? 'Try another title or type.' : watched ? 'Log a title with the date you watched it to start your monthly history.' : 'Save a film, series, stand-up special or anything else you want to watch.'}
+        <Empty icon={Film} title={q || type || favorites ? 'No matching titles' : watched ? 'No viewing history yet' : 'Your watchlist is empty'}>
+          {q || type || favorites ? 'Try another title or clear the filters.' : watched ? 'Log a title with the date you watched it to start your monthly history.' : 'Save a film, series, stand-up special or anything else you want to watch.'}
         </Empty>
       ) : (
         <div className="space-y-6">
@@ -114,7 +122,10 @@ function WatchCard({ item, list, open }) {
       className={'flex min-w-0 flex-1 gap-2 text-left hover:text-accent ' + (list ? 'items-center' : 'flex-col')}>
       <Poster item={item} className={list ? 'h-24 w-16' : 'aspect-[2/3] w-full'} />
       <span className="block w-full min-w-0 space-y-1 px-1 pb-1">
-        <strong className="line-clamp-2 text-[15px] leading-snug [overflow-wrap:anywhere]">{item.title}</strong>
+        <strong className="line-clamp-2 text-[15px] leading-snug [overflow-wrap:anywhere]">{item.favorite && <Heart size={14} aria-label="Favourite" className="mr-1 inline fill-accent text-accent" />}{item.title}</strong>
+        {(item.platform || item.rewatch) && <span className="block truncate text-xs font-medium text-muted">
+          {[item.platform, item.rewatch && 'Rewatch'].filter(Boolean).join(' · ')}
+        </span>}
         <span className="flex flex-wrap items-center gap-1 text-xs font-medium text-muted">
           <Icon size={13} />{series ? seasonName(item.season) : label}
           {item.tmdb?.year && ' · ' + item.tmdb.year}
@@ -131,6 +142,8 @@ function WatchCard({ item, list, open }) {
       </span>
     </button>
     <div className={list ? 'flex w-full flex-wrap justify-end gap-1 sm:w-auto' : 'grid gap-1'}>
+    {watched && <Button size="sm" className="min-h-10" variant="secondary"
+      onClick={() => open(rewatch(item,localDay()))}>Rewatch</Button>}
     {item.status === 'WATCHLIST' && <Button size="sm" className="min-h-10" loading={change.isPending}
       onClick={() => update({ status:'WATCHING', startedOn:localDay() })}>Start</Button>}
     {item.status === 'WATCHING' && series && (!item.episodes || item.progress < item.episodes) &&
@@ -156,6 +169,9 @@ function WatchSheet({ item, onClose, onSaved }) {
   const [status, setStatus] = useState(item.status ?? 'WATCHLIST');
   const [watchedOn, setWatchedOn] = useState(item.watchedOn ?? localDay());
   const [rating, setRating] = useState(item.rating ?? '');
+  const [platform, setPlatform] = useState(item.platform ?? '');
+  const [review, setReview] = useState(item.review ?? '');
+  const [favorite, setFavorite] = useState(item.favorite ?? false);
   const [notes, setNotes] = useState(item.notes ?? '');
   const [tmdb, setTmdb] = useState(item.tmdb ?? null);
   const [runtime, setRuntime] = useState(item.runtime ?? '');
@@ -189,7 +205,7 @@ function WatchSheet({ item, onClose, onSaved }) {
   }
   const watched = status === 'WATCHED';
   const tracking = status !== 'WATCHLIST';
-  const body = { title, type, status, notes, tmdb, runtime:Number(runtime) || null,
+  const body = { title, type, status, notes, tmdb, platform, review, favorite, rewatch:Boolean(item.rewatch), runtime:Number(runtime) || null,
     season:series && season !== '' ? Number(season) : null,
     episodes:series && episodes ? Number(episodes) : null,
     progress:series && tracking ? Number(watched && episodes ? episodes : progress) : 0,
@@ -197,7 +213,7 @@ function WatchSheet({ item, onClose, onSaved }) {
     watchedOn: watched ? watchedOn : null, rating: watched && rating ? Number(rating) : null };
 
   return (
-    <EntrySheet title={item.id ? 'Edit title' : 'Add title'} id={item.id} path="/watchlist" body={body} onClose={onClose}
+    <EntrySheet title={item.id ? 'Edit title' : item.rewatch ? 'Rewatch' : 'Add title'} id={item.id} path="/watchlist" body={body} onClose={onClose}
       onSaved={onSaved} disabled={!title.trim() || (watched && !watchedOn)}>
       <Field label="Title" htmlFor="watch-title">
         <Input id="watch-title" required value={title} onChange={(e) => setTitle(e.target.value)} maxLength={240} />
@@ -245,6 +261,14 @@ function WatchSheet({ item, onClose, onSaved }) {
         </FieldRow>
       )}
       {!watched && item.watchedOn && <p className="text-sm text-muted">Saving as “To watch” clears the watched date and rating.</p>}
+      <Field label="Platform" htmlFor="watch-platform">
+        <Input id="watch-platform" placeholder="Netflix, Prime Video, cinema…" maxLength={80}
+          value={platform} onChange={(e) => setPlatform(e.target.value)} />
+      </Field>
+      <Toggle label="Favourite" checked={favorite} onChange={setFavorite} />
+      {(watched || review) && <Field label="My review" htmlFor="watch-review">
+        <Textarea id="watch-review" value={review} maxLength={4000} onChange={(e) => setReview(e.target.value)} />
+      </Field>}
       <Field label="Notes (optional)" htmlFor="watch-notes">
         <Textarea id="watch-notes" value={notes} maxLength={10000} onChange={(e) => setNotes(e.target.value)} />
       </Field>

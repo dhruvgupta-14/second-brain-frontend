@@ -1,3 +1,9 @@
+export function rewatch(item, today) {
+  const { title, type, season, episodes, tmdb, runtime, platform, favorite } = item;
+  return { title, type, season, episodes, tmdb, runtime, platform, favorite,
+    status:'WATCHING', progress:0, startedOn:today, rewatch:true };
+}
+
 export function advance(item, today) {
   const progress = Math.min((item.progress ?? 0) + 1, item.episodes || 100000);
   const done = progress === item.episodes;
