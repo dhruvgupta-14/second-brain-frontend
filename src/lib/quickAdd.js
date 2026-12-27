@@ -122,7 +122,7 @@ export function quickDestination(id, { pathname, search }, today, detail) {
       const month = source.get('month');
       if (id === 'expense' && validPeriod(month, 'month', today.slice(0, 7))) params.set('month', month);
       if (['food', 'sleep'].includes(id) && validPeriod(day, 'day', id === 'food' ? today : undefined)) params.set('date', day);
-      if (id === 'watchlist' && source.get('status') === 'WATCHED') params.set('status', 'WATCHED');
+      if (id === 'watchlist' && ['WATCHED','WATCHING'].includes(source.get('status'))) params.set('status', source.get('status'));
     }
     return { to: `${path}?${params}` };
   }
