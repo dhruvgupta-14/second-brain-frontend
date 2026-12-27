@@ -12,11 +12,12 @@ test('last episode completes on the local day and never exceeds total', () => {
   assert.equal(advance({}, '2026-01-01').status, 'WATCHING');
 });
 test('next season starts a new entry without stale episode counts or ratings', () => {
-  const item = nextSeason(series, { seasons:[{season:3, episodes:5, poster:'/new.jpg'}] });
+  const item = nextSeason(series, { seasons:[{season:3, episodes:5, poster:'/new.jpg', airDate:'2026-01-01'}] });
   assert.equal(item.id, undefined);
   assert.equal(item.season, 3);
   assert.equal(item.episodes, 5);
   assert.equal(item.tmdb.seasonPoster, '/new.jpg');
+  assert.equal(item.tmdb.seasonYear, 2026);
   assert.equal(nextSeason(series).tmdb.seasonPoster, null);
 });
 test('a rewatch never writes over an earlier viewing', () => {

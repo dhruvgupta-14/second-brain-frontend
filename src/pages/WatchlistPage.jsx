@@ -2,7 +2,7 @@ import { Check, Heart, Shuffle, LayoutGrid, List, Clapperboard, Film, Mic, Star,
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { api, errorText } from '@/api/client';
-import { advance, nextSeason, rewatch } from '@/lib/watch';
+import { advance, nextSeason, rewatch, seasonArt } from '@/lib/watch';
 import { useAction, useGet } from '@/api/hooks';
 import { Catalog, Credits, Poster, useDetails } from '@/components/watch/Catalog';
 import { CustomCover } from '@/components/watch/CustomCover';
@@ -29,7 +29,7 @@ const TABS = [
 function TypeSelect({ filter, value, onChange }) {
   return (
     <Select id={filter ? 'type-filter' : 'watch-type'} aria-label={filter ? 'Filter by type' : 'Type'}
-      className={filter ? 'w-auto max-w-[45%]' : ''} value={value} onChange={(e) => onChange(e.target.value)}>
+      className={filter ? 'w-auto max-w-[52%] sm:max-w-44' : ''} value={value} onChange={(e) => onChange(e.target.value)}>
       {filter && <option value="">All types</option>}
       {Object.entries(TYPES).map(([key, type]) => <option key={key} value={key}>{type.label}</option>)}
     </Select>
@@ -59,20 +59,24 @@ export function WatchlistPage() {
       <PageHeader title="Watchlist"
         actions={<AddEntry label={watched ? 'Log watched' : 'Add title'} onClick={() => editor.open({ status, type: type || 'MOVIE' })} />} />
       <Segmented size="sm" options={TABS} value={status} onChange={setStatus} className="mb-4 max-w-sm" />
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <EntrySearch label="Search titles" onChange={setQ} />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+          <EntrySearch label="Search titles" onChange={setQ} />
+          <IconButton variant="secondary" label={list ? 'Poster grid' : 'List view'} icon={list ? LayoutGrid : List}
+            onClick={() => { setList(!list); localStorage.setItem('watch-layout', list ? 'grid' : 'list'); }} />
+        </div>
         <TypeSelect filter value={type} onChange={setType} />
-        <IconButton variant="secondary" label={list ? 'Poster grid' : 'List view'} icon={list ? LayoutGrid : List}
-          onClick={() => { setList(!list); localStorage.setItem('watch-layout', list ? 'grid' : 'list'); }} />
-      </div>
-      <div className="mb-4 flex flex-wrap gap-2">
         <Button size="sm" className="min-h-10" variant={favorites ? 'primary' : 'secondary'}
-          aria-pressed={favorites} onClick={() => setFavorites(!favorites)}><Heart size={15} /> Favourites</Button>
-        {status === 'WATCHLIST' && data.length > 0 && <Button variant="ghost" size="sm" className="min-h-10"
-          onClick={() => editor.open(data[Math.floor(Math.random() * data.length)])}><Shuffle size={15} /> Pick for me</Button>}
+          aria-label="Favourites" aria-pressed={favorites} onClick={() => setFavorites(!favorites)}>
+          <Heart size={15} className={favorites ? 'fill-current' : ''} /><span className="hidden min-[440px]:inline">Favourites</span>
+        </Button>
+        {status === 'WATCHLIST' && data.length > 0 && <Button variant="secondary" size="sm" className="min-h-10"
+          aria-label="Pick for me" title="Pick for me" onClick={() => editor.open(data[Math.floor(Math.random() * data.length)])}>
+          <Shuffle size={15} /><span className="hidden min-[440px]:inline">Pick for me</span>
+        </Button>}
       </div>
       {isPending ? <Skeleton className="h-40" /> : error ? <ErrorState error={error} onRetry={refetch} /> : !data.length ? (
-        <Empty icon={Film} title={q || type || favorites ? 'No matching titles' : watched ? 'No viewing history yet' : 'Your watchlist is empty'}>
+        <Empty icon={Film} title={q || type || favorites ? 'No matching titles' : watched ? 'No viewing history yet' : status === 'WATCHING' ? 'Nothing in progress' : 'Your watchlist is empty'}>
           {q || type || favorites ? 'Try another title or clear the filters.' : watched ? 'Log a title with the date you watched it to start your monthly history.' : 'Save a film, series, stand-up special or anything else you want to watch.'}
         </Empty>
       ) : (
@@ -129,7 +133,7 @@ function WatchCard({ item, list, open }) {
         </span>}
         <span className="flex flex-wrap items-center gap-1 text-xs font-medium text-muted">
           <Icon size={13} />{series ? seasonName(item.season) : label}
-          {item.tmdb?.year && ' · ' + item.tmdb.year}
+          {(item.tmdb?.seasonYear || item.tmdb?.year) && ' · ' + (item.tmdb.seasonYear || item.tmdb.year)}
         </span>
         {series && item.status === 'WATCHING' && <span className="block text-xs text-accent-ink">
           Episode {item.progress ?? 0}{item.episodes ? ' of ' + item.episodes : ''}
@@ -164,6 +168,22 @@ function seasonName(value) {
   return value == null || value === '' ? 'Series · Unspecified season' : Number(value) === 0 ? 'Specials' : 'Season ' + value;
 }
 
+function SeasonHistory({ id }) {
+  const { data, error } = useGet('/watchlist/' + id + '/seasons');
+  if (error || !data?.length) return null;
+  return <details className="rounded-xl bg-sunken px-3 text-sm">
+    <summary className="cursor-pointer py-3 font-semibold">Your seasons · {data.length}</summary>
+    {data.map((row, i) => <div key={i} className="flex flex-wrap justify-between gap-1 border-t border-line py-2">
+      <strong>{seasonName(row.season)}{row.rewatch && ' · Rewatch'}</strong>
+      <span>{TABS.find((tab) => tab.value === row.status)?.label}
+        {row.status === 'WATCHING' && ' · ' + row.progress + '/' + (row.episodes || '?')}
+        {row.watchedOn && ' · ' + fmtDay(row.watchedOn)}
+        {row.rating && ' · ' + row.rating + '/5'}
+      </span>
+    </div>)}
+  </details>;
+}
+
 function WatchSheet({ item, onClose, onSaved }) {
   const [title, setTitle] = useState(item.title ?? '');
   const [type, setType] = useState(item.type ?? 'MOVIE');
@@ -189,18 +209,19 @@ function WatchSheet({ item, onClose, onSaved }) {
     const row = seasons.find((s) => s.season === number);
     setSeason(number);
     setEpisodes(row?.episodes ?? '');
-    if (tmdb) setTmdb({ ...tmdb, seasonPoster:row?.poster ?? null });
+    if (tmdb) setTmdb(seasonArt(tmdb, row));
   }
   function choose(match) {
     setTmdb(match?.tmdb ?? null);
     if (!match) return;
     setRuntime(match.runtime ?? runtime);
     if (match.tmdb.kind === 'tv') {
-      const chosen = match.seasons.find((s) => s.season === (season === '' && !item.id ? 1 : season === '' ? -1 : Number(season)));
+      const selected = season !== '' ? Number(season) : item.id ? null : 1;
+      const chosen = match.seasons.find((s) => s.season === selected);
       if (chosen) {
         setSeason(chosen.season);
         setEpisodes(chosen.episodes ?? episodes);
-        setTmdb({ ...match.tmdb, seasonPoster:chosen.poster });
+        setTmdb(seasonArt(match.tmdb, chosen));
       }
     }
     if (!item.id) setTitle(match.title);
@@ -221,6 +242,7 @@ function WatchSheet({ item, onClose, onSaved }) {
       <Field label="Title" htmlFor="watch-title">
         <Input id="watch-title" required value={title} onChange={(e) => setTitle(e.target.value)} maxLength={240} />
       </Field>
+      {series && item.id && item.type === 'SERIES' && <SeasonHistory id={item.id} />}
       <Catalog title={title} tmdb={tmdb} select={choose} />
       <CustomCover item={item} cover={cover} setCover={setCover} busy={converting} setBusy={setConverting} />
       <FieldRow>
@@ -230,7 +252,8 @@ function WatchSheet({ item, onClose, onSaved }) {
         </Field>
       </FieldRow>
       {series && season !== '' && seasons.some((s) => s.season > Number(season)) &&
-        <p className="text-sm font-medium text-accent-ink">TMDB lists a later season · {Math.max(...seasons.map((s) => s.season))} seasons</p>}
+        <p className="text-sm font-medium text-accent-ink">TMDB lists a later season. {seasons.some((s) => s.season > Number(season) && s.airDate && s.airDate <= localDay())
+          ? 'A newer season has aired.' : 'Release date upcoming or unknown.'}</p>}
       {series && <FieldRow>
         <Field label="Season" htmlFor="watch-season" hint="Use 0 for specials.">
           <Input type="number" id="watch-season" min="0" max="9999" placeholder="Unspecified" value={season}
@@ -264,7 +287,7 @@ function WatchSheet({ item, onClose, onSaved }) {
           </Field>
         </FieldRow>
       )}
-      {!watched && item.watchedOn && <p className="text-sm text-muted">Saving as “To watch” clears the watched date and rating.</p>}
+      {!watched && item.watchedOn && <p className="text-sm text-muted">Saving clears the watched date and rating.</p>}
       <Field label="Platform" htmlFor="watch-platform">
         <Input id="watch-platform" placeholder="Netflix, Prime Video, cinema…" maxLength={80}
           value={platform} onChange={(e) => setPlatform(e.target.value)} />

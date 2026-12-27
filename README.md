@@ -8,7 +8,12 @@ The app you use every day:
 - **Tasks → Done:** completed tasks grouped by the date you finished them in your local time zone.
 - **Terms:** save definitions, examples, sources and tags. Search, tap a tag to filter, or sort alphabetically.
 - **Sleep:** choose the day you woke up and enter the times you fell asleep and woke up. A later start on the clock means the previous evening. Add naps separately to see the combined daily total and tap a day in the weekly chart to see its sessions.
-- **Watchlist:** keep a list of things to watch, then record the viewing date, notes and optional rating. Watched titles are grouped by month. Each series counts as one title.
+- **Watchlist** tracks planned, in-progress and completed viewings. Each season or rewatch has its own entry. Open a saved series and expand **Your seasons** to compare progress across tabs.
+
+  Enter a title, tap **Find poster** and confirm a TMDB match. Choose a season to fill available episode counts and artwork, or enter it manually. Existing titles keep their names when linked. A personal poster overrides the catalog picture. Remove it to show the catalog picture again. The uploaded thumbnail is a centre-cropped JPEG.
+
+  Use **Start** and **+ Episode** for daily progress. The final episode completes the season. **Watched** credits all remaining episodes to the date you choose. **Next season** and **Rewatch** create new drafts. Moving an entry back to **To watch** clears its progress, dates and rating.
+
 - **Expenses:** enter an amount in rupees and a purpose. The date defaults to today in the current month. Choose a category or leave it as Other. Select a month to see daily totals, weekly and category charts, and the largest expenses. Tap **Set budget** to add a limit for that month. Deleting a budget keeps the transactions.
 - **Food:** log meals and snacks with optional calories and notes. Pick a date or tap a day in the weekly view. **Repeat meal** copies food, meal type and calories from an earlier log into an editable draft for the selected day.
 

@@ -1,3 +1,11 @@
+export function seasonArt(tmdb, row) {
+  return tmdb ? {
+    ...tmdb,
+    seasonPoster:row?.poster ?? null,
+    seasonYear:Number(row?.airDate?.slice(0, 4)) || null,
+  } : null;
+}
+
 export function rewatch(item, today) {
   const { title, type, season, episodes, tmdb, runtime, platform, favorite } = item;
   return { title, type, season, episodes, tmdb, runtime, platform, favorite,
@@ -20,7 +28,7 @@ export function nextSeason(item, details) {
   return {
     title:item.title, type:'SERIES', season, status:'WATCHLIST',
     episodes:row?.episodes ?? null, runtime:details?.runtime ?? item.runtime,
-    tmdb:tmdb ? { ...tmdb, seasonPoster:row?.poster ?? null } : null,
+    tmdb:seasonArt(tmdb, row),
     platform:item.platform,
   };
 }
