@@ -5,6 +5,7 @@ import { api, errorText } from '@/api/client';
 import { advance, nextSeason, rewatch } from '@/lib/watch';
 import { useAction, useGet } from '@/api/hooks';
 import { Catalog, Credits, Poster, useDetails } from '@/components/watch/Catalog';
+import { CustomCover } from '@/components/watch/CustomCover';
 import { AddEntry, EntrySearch, EntrySheet, useEntryEditor } from '@/components/editors/EntrySheet';
 import { PageHeader } from '@/components/PageHeader';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -174,6 +175,8 @@ function WatchSheet({ item, onClose, onSaved }) {
   const [favorite, setFavorite] = useState(item.favorite ?? false);
   const [notes, setNotes] = useState(item.notes ?? '');
   const [tmdb, setTmdb] = useState(item.tmdb ?? null);
+  const [cover, setCover] = useState();
+  const [converting, setConverting] = useState(false);
   const [runtime, setRuntime] = useState(item.runtime ?? '');
   const [season, setSeason] = useState(item.season ?? '');
   const [episodes, setEpisodes] = useState(item.episodes ?? '');
@@ -209,16 +212,17 @@ function WatchSheet({ item, onClose, onSaved }) {
     season:series && season !== '' ? Number(season) : null,
     episodes:series && episodes ? Number(episodes) : null,
     progress:series && tracking ? Number(watched && episodes ? episodes : progress) : 0,
-    progressOn:localDay(), startedOn:tracking && started ? started : null,
+    progressOn:localDay(), startedOn:tracking && started ? started : null, cover,
     watchedOn: watched ? watchedOn : null, rating: watched && rating ? Number(rating) : null };
 
   return (
     <EntrySheet title={item.id ? 'Edit title' : item.rewatch ? 'Rewatch' : 'Add title'} id={item.id} path="/watchlist" body={body} onClose={onClose}
-      onSaved={onSaved} disabled={!title.trim() || (watched && !watchedOn)}>
+      onSaved={onSaved} disabled={converting || !title.trim() || (watched && !watchedOn)}>
       <Field label="Title" htmlFor="watch-title">
         <Input id="watch-title" required value={title} onChange={(e) => setTitle(e.target.value)} maxLength={240} />
       </Field>
       <Catalog title={title} tmdb={tmdb} select={choose} />
+      <CustomCover item={item} cover={cover} setCover={setCover} busy={converting} setBusy={setConverting} />
       <FieldRow>
         <Field label="Type" htmlFor="watch-type"><TypeSelect value={type} onChange={setType} /></Field>
         <Field label={type === 'SERIES' ? 'Minutes per episode' : 'Runtime (min)'} htmlFor="watch-runtime">

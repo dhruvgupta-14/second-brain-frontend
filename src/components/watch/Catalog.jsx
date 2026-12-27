@@ -8,8 +8,10 @@ import { cn } from '@/lib/cn';
 export function Poster({ item, className }) {
   const [failed, setFailed] = useState([]);
   const paths = [item.tmdb?.seasonPoster, item.tmdb?.poster];
-  const src = paths.filter(Boolean).map((p) => 'https://image.tmdb.org/t/p/w342' + p)
-    .find((url) => !failed.includes(url));
+  const custom = item.cover ? 'data:image/jpeg;base64,' + item.cover :
+    item.hasCover && item.id ? '/api/watchlist/' + item.id + '/cover?v=' + encodeURIComponent(item.updatedAt) : null;
+  const src = [custom, ...paths.filter(Boolean).map((p) => 'https://image.tmdb.org/t/p/w342' + p)]
+    .find((url) => url && !failed.includes(url));
   return <span className={cn('relative grid shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-accent-soft to-sunken text-accent-ink', className)}>
     {src ? <img className="absolute inset-0 h-full w-full object-cover" src={src} loading="lazy" decoding="async"
       referrerPolicy="no-referrer" alt="" onError={() => setFailed((old) => [...old, src])} /> : <Film aria-hidden size={22} />}
@@ -27,7 +29,7 @@ export function Credits() {
 
 export function useDetails(tmdb) {
   const path = tmdb && '/catalog/' + tmdb.kind + '/' + tmdb.id;
-  return useQuery({ queryKey:['catalog',path], enabled:Boolean(path), retry:false,
+  return useQuery({ queryKey:['data','/catalog',path], enabled:Boolean(path), retry:false,
     staleTime:1000 * 60 * 30, queryFn:({ signal }) => api(path, { signal }) });
 }
 
@@ -35,7 +37,7 @@ export function Catalog({ title, tmdb, select }) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState(null);
   const details = useDetails(picked?.tmdb);
-  const matches = useQuery({ queryKey:['catalog','search',query], enabled:!!query, retry:false,
+  const matches = useQuery({ queryKey:['data','/catalog','search',query], enabled:!!query, retry:false,
     staleTime:300000, queryFn:({ signal }) => api('/catalog/search', { query:{ q:query }, signal }) });
   function close() { setQuery(''); setPicked(null); }
   return <div className="space-y-3 text-sm">
